@@ -42,7 +42,8 @@ def notify(topic, url):
     req = urllib.request.Request(
         "https://ntfy.sh/" + topic,
         data=("In stock now: " + url).encode(),
-        headers={"Title": "HMT watch in stock", "Priority": "urgent", "Click": url},
+        headers={"Title": "HMT watch in stock", "Priority": "urgent", "Click": url,
+                 "Actions": f"view, Buy now, {url}"},
     )
     urllib.request.urlopen(req, timeout=30).close()
 
