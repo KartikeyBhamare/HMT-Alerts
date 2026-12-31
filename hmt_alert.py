@@ -9,7 +9,9 @@ from concurrent.futures import ThreadPoolExecutor
 BASE = "https://www.hmtwatches.in/"
 LISTINGS = [BASE + "sitemap.xml", BASE + "all_product"]  # the sitemap lists every product
 LINK = re.compile(r"product-\d+-hmt-[a-z0-9-]+", re.I)
-MODELS = ("kohinoor", "vijay", "himalaya", "janata", "tareeq")
+MODELS = ("kohinoor", "vijay", "himalaya", "janata", "tareeq", "stellar", "pilot")  # quartz only
+ALWAYS = ("sangam-mgss-06", "stellar-pilot")  # quartz, but the link may not say so
+STATE = "alerted.txt"  # watches already alerted for their current restock
 
 def status(html):
     text = re.sub(r"<(script|style).*?</\1>|<!--.*?-->", " ", html, flags=re.S | re.I)
@@ -35,8 +37,10 @@ def get(url):
 
 def wanted(html):
     """Links to quartz variants of the chosen models found in a page."""
-    return {BASE + s.lower() for s in LINK.findall(html)
-            if "quartz" in s.lower() and any(m in s.lower() for m in MODELS)}
+    links = {s.lower() for s in LINK.findall(html)}
+    return {BASE + s for s in links
+            if any(name in s for name in ALWAYS)
+            or ("quartz" in s and any(m in s for m in MODELS))}
 
 def notify(topic, url):
     req = urllib.request.Request(
@@ -47,16 +51,19 @@ def notify(topic, url):
     )
     urllib.request.urlopen(req, timeout=30).close()
 
-def check(url, topic):
-    """Return (result, note) for one product page, sending an alert if it is in stock."""
+def check(url, topic, alerted):
+    """Return (result, note) for one product page, alerting once per restock."""
     result = "error"
     try:
         final_url, html = get(url)
         if "/product-" not in final_url:
             return "gone", ""  # removed products redirect to the home page
         result = status(html)
+        if result == "in" and url in alerted:
+            return result, "(already alerted)"
         if result == "in" and topic:
             notify(topic, url)
+            return result, "(alert sent)"
         return result, ""
     except Exception as e:
         return "error", f"(page was {result}) {e}" if result == "in" else str(e)
@@ -64,6 +71,11 @@ def check(url, topic):
 def main():
     topic = os.environ.get("NTFY_TOPIC", "").strip()
     failed = False
+    alerted = set()
+    if os.path.exists(STATE):
+        with open(STATE) as f:
+            alerted = set(f.read().split())
+    before = set(alerted)
     with open("watches.txt") as f:
         urls = {u.strip() for u in f if u.strip() and not u.startswith("#")}
     for page in LISTINGS:  # pick up new variants
@@ -72,12 +84,22 @@ def main():
         except Exception as e:
             print("error", page, e)
             failed = True
-    urls = sorted(urls)
+    urls = sorted(urls | alerted)
     with ThreadPoolExecutor(4) as pool:
-        results = list(pool.map(lambda u: check(u, topic), urls))
+        results = list(pool.map(lambda u: check(u, topic, before), urls))
     for url, (result, note) in zip(urls, results):
         print(result, url, note)
         failed |= result in ("unknown", "error")
+        if result == "in" and topic:
+            alerted.add(url)
+        elif result in ("out", "gone"):
+            alerted.discard(url)  # alert again at the next restock
+    if alerted != before:
+        with open(STATE, "w") as f:
+            f.write("\n".join(sorted(alerted)))
+        if os.environ.get("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+                f.write("changed=true\n")
     if not any(result in ("in", "out") for result, _ in results):
         print("No product page could be read")
         failed = True

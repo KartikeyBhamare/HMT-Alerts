@@ -1,7 +1,7 @@
 name: HMT stock check
 on:
   schedule:
-    - cron: "2-57/5 * * * *"  # every 5 minutes, avoiding the busy start of the hour
+    - cron: "3-58/5 * * * *"  # every 5 minutes, avoiding the busy start of the hour
   workflow_dispatch:
     inputs:
       test:
@@ -12,6 +12,8 @@ on:
     branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: stock-check
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -28,5 +30,17 @@ jobs:
             "https://ntfy.sh/$(printf %s "$NTFY_TOPIC" | tr -d '[:space:]')"
       - uses: actions/checkout@v6
         if: ${{ !inputs.test }}
-      - run: python3 hmt_alert.py
+      - uses: actions/cache/restore@v5  # remembers which restocks were already alerted
         if: ${{ !inputs.test }}
+        with:
+          path: alerted.txt
+          key: alerted-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: alerted-
+      - run: python3 hmt_alert.py
+        id: check
+        if: ${{ !inputs.test }}
+      - uses: actions/cache/save@v5
+        if: ${{ always() && steps.check.outputs.changed == 'true' }}
+        with:
+          path: alerted.txt
+          key: alerted-${{ github.run_id }}-${{ github.run_attempt }}
