@@ -10,7 +10,7 @@ BASE = "https://www.hmtwatches.in/"
 LISTINGS = [BASE + "sitemap.xml", BASE + "all_product"]  # the sitemap lists every product
 LINK = re.compile(r"product-\d+-hmt-[a-z0-9-]+", re.I)
 MODELS = ("kohinoor", "vijay", "himalaya", "janata", "tareeq", "stellar", "pilot")  # quartz only
-ALWAYS = ("sangam-mgss-06", "stellar-pilot")  # quartz, but the link may not say so
+ALWAYS = ("sangam-mgss-05", "sangam-mgss-06", "stellar-pilot")  # quartz, but the link may not say so
 STATE = "alerted.txt"  # watches already alerted for their current restock
 
 def status(html):
