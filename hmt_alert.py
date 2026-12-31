@@ -9,7 +9,8 @@ from concurrent.futures import ThreadPoolExecutor
 BASE = "https://www.hmtwatches.in/"
 LISTINGS = [BASE + "sitemap.xml", BASE + "all_product"]  # the sitemap lists every product
 LINK = re.compile(r"product-\d+-hmt-[a-z0-9-]+", re.I)
-MODELS = ("kohinoor", "vijay", "himalaya", "janata", "tareeq")
+MODELS = ("kohinoor", "vijay", "himalaya", "janata", "tareeq", "stellar", "pilot")  # quartz only
+ALWAYS = ("sangam-mgss-06", "stellar-pilot")  # quartz, but the link may not say so
 STATE = "alerted.txt"  # watches already alerted for their current restock
 
 def status(html):
@@ -36,8 +37,10 @@ def get(url):
 
 def wanted(html):
     """Links to quartz variants of the chosen models found in a page."""
-    return {BASE + s.lower() for s in LINK.findall(html)
-            if "quartz" in s.lower() and any(m in s.lower() for m in MODELS)}
+    links = {s.lower() for s in LINK.findall(html)}
+    return {BASE + s for s in links
+            if any(name in s for name in ALWAYS)
+            or ("quartz" in s and any(m in s for m in MODELS))}
 
 def notify(topic, url):
     req = urllib.request.Request(
