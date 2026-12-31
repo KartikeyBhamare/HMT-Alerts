@@ -1,7 +1,7 @@
 name: HMT stock check
 on:
   schedule:
-    - cron: "2-57/5 * * * *"  # every 5 minutes, avoiding the busy start of the hour
+    - cron: "3-58/5 * * * *"  # every 5 minutes, avoiding the busy start of the hour
   workflow_dispatch:
     inputs:
       test:
